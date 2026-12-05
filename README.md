@@ -29,7 +29,13 @@ python seed.py
 uvicorn main:app --reload --port 8001
 ```
 
-Then visit `http://localhost:8001/docs` for Swagger UI.
+Then open **`http://localhost:8001/app`** for the web UI, or `http://localhost:8001/docs` for Swagger UI.
+
+## Frontend
+
+A plain HTML/CSS/JS UI lives in `frontend/` and FastAPI serves it at `/app`, with no build step.
+You can sign up or sign in, add games (RAWG fills in the cover, genre and rating), switch status between
+Backlog, Playing and Finished, remove games, filter by status, and use **Seek guidance** to get an AI pick.
 
 ## Demo path (5 minutes)
 
@@ -51,7 +57,7 @@ See `.env.example`:
 
 ## Non-goal
 
-No multiplayer, no mobile app, no frontend UI, single-user only.
+No multiplayer, no mobile app, single-user only.
 
 ## Future ideas
 

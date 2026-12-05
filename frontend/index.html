@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Backlog — Game Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="grace"></div>
+
+  <!-- Auth -->
+  <main id="auth-view" class="auth" hidden>
+    <div class="auth-card">
+      <p class="eyebrow">Game Backlog</p>
+      <h1 class="auth-title">Rise, Tarnished</h1>
+      <p class="muted auth-sub">Sign in to tend to your backlog.</p>
+
+      <div class="seg auth-tabs" role="tablist">
+        <button type="button" class="seg-btn active" data-mode="login">Sign in</button>
+        <button type="button" class="seg-btn" data-mode="signup">Create account</button>
+      </div>
+
+      <form id="auth-form" class="stack">
+        <label class="field">
+          <span>Email</span>
+          <input type="email" name="email" autocomplete="email" required />
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" name="password" autocomplete="current-password" minlength="6" required />
+        </label>
+        <button type="submit" class="btn btn-gold" id="auth-submit">Sign in</button>
+        <p id="auth-msg" class="form-msg" role="status"></p>
+      </form>
+    </div>
+  </main>
+
+  <!-- App -->
+  <div id="app-view" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>Backlog</span>
+      </div>
+      <button id="logout" class="btn btn-ghost btn-sm">Sign out</button>
+    </header>
+
+    <main class="container">
+      <section class="hero">
+        <h1>Your journey</h1>
+        <p class="muted" id="summary">&nbsp;</p>
+      </section>
+
+      <section class="controls">
+        <form id="add-form" class="add">
+          <input id="add-input" type="text" placeholder="Add a game by title…" autocomplete="off" />
+          <button type="submit" class="btn btn-gold" id="add-btn">Add</button>
+        </form>
+        <button id="suggest-btn" class="btn btn-outline">Seek guidance</button>
+      </section>
+
+      <section id="guidance" class="guidance" hidden>
+        <p class="eyebrow">A whisper of grace</p>
+        <div id="guidance-body"></div>
+        <button class="icon-btn guidance-close" id="guidance-close" aria-label="Dismiss">
+          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </section>
+
+      <nav class="seg filters" id="filters">
+        <button class="seg-btn active" data-filter="all">All <span class="count" data-count="all">0</span></button>
+        <button class="seg-btn" data-filter="not_yet">Backlog <span class="count" data-count="not_yet">0</span></button>
+        <button class="seg-btn" data-filter="playing">Playing <span class="count" data-count="playing">0</span></button>
+        <button class="seg-btn" data-filter="played">Finished <span class="count" data-count="played">0</span></button>
+      </nav>
+
+      <section id="grid" class="grid" aria-live="polite"></section>
+      <div id="empty" class="empty" hidden>
+        <p class="empty-title">Nothing here yet</p>
+        <p class="muted">Add a game above to begin.</p>
+      </div>
+    </main>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <template id="card-tpl">
+    <article class="card">
+      <div class="cover"><img alt="" loading="lazy" /><span class="cover-fallback"></span></div>
+      <div class="card-body">
+        <div class="card-head">
+          <h3 class="card-title"></h3>
+          <button class="icon-btn del" aria-label="Remove game">
+            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <p class="card-meta"></p>
+        <div class="seg seg-sm status">
+          <button class="seg-btn" data-status="not_yet">Backlog</button>
+          <button class="seg-btn" data-status="playing">Playing</button>
+          <button class="seg-btn" data-status="played">Finished</button>
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script src="app.js"></script>
+</body>
+</html>

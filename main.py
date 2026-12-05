@@ -1,5 +1,8 @@
 from fastapi import FastAPI, HTTPException, Depends
 from fastapi.security import HTTPBearer
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 from supabase import create_client
@@ -100,6 +103,13 @@ def get_game_metadata(title: str):
     return {"cover_url": cover_url, "genre": genre, "rating": rating}
 
 app = FastAPI()
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 class GameCreate(BaseModel):
     title: str
@@ -233,3 +243,9 @@ def suggest_game(user=Depends(verify_token)):
         return result
     except jsonlib.JSONDecodeError:
         raise HTTPException(status_code=502, detail="Model returned an invalid response")
+
+@app.get("/app", include_in_schema=False)
+def app_redirect():
+    return RedirectResponse(url="/app/")
+
+app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
