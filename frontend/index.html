@@ -3,111 +3,115 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Backlog — Game Tracker</title>
+  <meta name="theme-color" content="#070605" />
+  <title>Tracker Ring</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23070605'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23d8c08a' stroke-width='3'/%3E%3Cpath d='M32 6l4 4-4 4-4-4z' fill='%23f3e2b0'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/main.css" />
+  <script type="module" src="js/app.js"></script>
 </head>
 <body>
-  <div class="grace"></div>
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="curtain" id="curtain" aria-hidden="true"></div>
 
-  <!-- Auth -->
-  <main id="auth-view" class="auth" hidden>
-    <div class="auth-card">
-      <p class="eyebrow">Game Backlog</p>
-      <h1 class="auth-title">Rise, Tarnished</h1>
-      <p class="muted auth-sub">Sign in to tend to your backlog.</p>
-
-      <div class="seg auth-tabs" role="tablist">
-        <button type="button" class="seg-btn active" data-mode="login">Sign in</button>
-        <button type="button" class="seg-btn" data-mode="signup">Create account</button>
-      </div>
-
-      <form id="auth-form" class="stack">
-        <label class="field">
-          <span>Email</span>
-          <input type="email" name="email" autocomplete="email" required />
-        </label>
-        <label class="field">
-          <span>Password</span>
-          <input type="password" name="password" autocomplete="current-password" minlength="6" required />
-        </label>
-        <button type="submit" class="btn btn-gold" id="auth-submit">Sign in</button>
-        <p id="auth-msg" class="form-msg" role="status"></p>
-      </form>
+  <!-- ===================== TITLE SCREEN ===================== -->
+  <section class="title-screen" id="title-screen" hidden>
+    <div class="title-bg" aria-hidden="true">
+      <div class="tb-layer" id="tb-a"></div>
+      <div class="tb-layer" id="tb-b"></div>
     </div>
-  </main>
+    <div class="title-shade" aria-hidden="true"></div>
 
-  <!-- App -->
-  <div id="app-view" hidden>
-    <header class="topbar">
-      <div class="brand">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span>Backlog</span>
+    <div class="title-center">
+      <div class="emblem" aria-hidden="true">
+        <svg viewBox="0 0 240 240">
+          <defs>
+            <radialGradient id="core-glow">
+              <stop offset="0" stop-color="#fff4d2" />
+              <stop offset=".35" stop-color="#e8c977" stop-opacity=".7" />
+              <stop offset="1" stop-color="#e8c977" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <circle class="e-glow" cx="120" cy="120" r="44" fill="url(#core-glow)" />
+          <circle class="e-line e-outer" cx="120" cy="120" r="104" />
+          <circle class="e-ticks" cx="120" cy="120" r="92" />
+          <circle class="e-line e-inner" cx="120" cy="120" r="62" />
+          <path class="e-line e-axis" d="M120 4 V236" />
+          <path class="e-line e-arc" d="M48 120 A72 72 0 0 1 192 120" />
+          <g class="e-orbit">
+            <path class="e-tracker" d="M120 8 l7 8 -7 8 -7 -8 z" />
+          </g>
+          <circle class="e-core" cx="120" cy="120" r="3.5" />
+        </svg>
       </div>
-      <button id="logout" class="btn btn-ghost btn-sm">Sign out</button>
-    </header>
 
-    <main class="container">
-      <section class="hero">
-        <h1>Your journey</h1>
-        <p class="muted" id="summary">&nbsp;</p>
-      </section>
+      <h1 class="wordmark" id="wordmark" aria-label="Tracker Ring">Tracker Ring</h1>
+      <p class="tagline">A ledger of journeys unfinished</p>
 
-      <section class="controls">
-        <form id="add-form" class="add">
-          <input id="add-input" type="text" placeholder="Add a game by title…" autocomplete="off" />
-          <button type="submit" class="btn btn-gold" id="add-btn">Add</button>
-        </form>
-        <button id="suggest-btn" class="btn btn-outline">Seek guidance</button>
-      </section>
+      <div class="title-stage">
+        <p class="press" id="press">Press any key</p>
+        <nav class="title-menu" id="title-menu" hidden></nav>
+        <p class="title-msg" id="title-msg" role="status"></p>
+      </div>
+    </div>
 
-      <section id="guidance" class="guidance" hidden>
-        <p class="eyebrow">A whisper of grace</p>
-        <div id="guidance-body"></div>
-        <button class="icon-btn guidance-close" id="guidance-close" aria-label="Dismiss">
-          <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-        </button>
-      </section>
+    <footer class="title-foot">
+      <span>Tracker Ring</span><i class="sep"></i><span>v2.0</span>
+    </footer>
+  </section>
 
-      <nav class="seg filters" id="filters">
-        <button class="seg-btn active" data-filter="all">All <span class="count" data-count="all">0</span></button>
-        <button class="seg-btn" data-filter="not_yet">Backlog <span class="count" data-count="not_yet">0</span></button>
-        <button class="seg-btn" data-filter="playing">Playing <span class="count" data-count="playing">0</span></button>
-        <button class="seg-btn" data-filter="played">Finished <span class="count" data-count="played">0</span></button>
+  <!-- ===================== APP ===================== -->
+  <div class="app" id="app" hidden>
+    <div class="app-bg" aria-hidden="true">
+      <div class="bg-layer" id="bg-a"></div>
+      <div class="bg-layer" id="bg-b"></div>
+      <div class="app-shade"></div>
+    </div>
+
+    <header class="hud">
+      <div class="vitals" id="vitals">
+        <div class="sigil" aria-hidden="true">
+          <svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" /><circle cx="24" cy="24" r="15" class="dim" /><path d="M24 3 l3.5 4 -3.5 4 -3.5 -4z" class="fill" /></svg>
+          <span id="level">0</span>
+        </div>
+        <div class="bars">
+          <div class="bar bar-hp" data-key="played"><span class="lag"></span><span class="fill"></span></div>
+          <div class="bar bar-fp" data-key="playing"><span class="lag"></span><span class="fill"></span></div>
+          <div class="bar bar-st" data-key="not_yet"><span class="lag"></span><span class="fill"></span></div>
+        </div>
+        <div class="bar-legend" id="bar-legend"></div>
+      </div>
+
+      <nav class="tabs" id="tabs" aria-label="Menus">
+        <kbd class="key">Q</kbd>
+        <div class="tab-row" id="tab-row"></div>
+        <kbd class="key">E</kbd>
+        <p class="tab-label" id="tab-label"></p>
       </nav>
 
-      <section id="grid" class="grid" aria-live="polite"></section>
-      <div id="empty" class="empty" hidden>
-        <p class="empty-title">Nothing here yet</p>
-        <p class="muted">Add a game above to begin.</p>
+      <div class="hud-right">
+        <button class="who" id="who" data-nav></button>
       </div>
-    </main>
+    </header>
+
+    <main class="page" id="page" tabindex="-1"></main>
+
+    <footer class="hud-foot">
+      <div class="prompts" id="prompts"></div>
+      <div class="runes" id="runes" title="Runes are earned by conquering games">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l6 10-6 10-6-10z" /><path d="M12 6.5v11M8.8 12h6.4" class="cut" /></svg>
+        <span class="rune-count" id="rune-count">0</span>
+        <span class="rune-gain" id="rune-gain"></span>
+      </div>
+    </footer>
   </div>
 
-  <div id="toasts" class="toasts"></div>
-
-  <template id="card-tpl">
-    <article class="card">
-      <div class="cover"><img alt="" loading="lazy" /><span class="cover-fallback"></span></div>
-      <div class="card-body">
-        <div class="card-head">
-          <h3 class="card-title"></h3>
-          <button class="icon-btn del" aria-label="Remove game">
-            <svg viewBox="0 0 24 24" width="16" height="16"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-          </button>
-        </div>
-        <p class="card-meta"></p>
-        <div class="seg seg-sm status">
-          <button class="seg-btn" data-status="not_yet">Backlog</button>
-          <button class="seg-btn" data-status="playing">Playing</button>
-          <button class="seg-btn" data-status="played">Finished</button>
-        </div>
-      </div>
-    </article>
-  </template>
-
-  <script src="app.js"></script>
+  <div class="layer" id="dialogs"></div>
+  <div class="notices" id="notices" aria-live="polite"></div>
+  <div class="banner" id="banner" hidden><div class="banner-band"><span id="banner-text"></span></div></div>
 </body>
 </html>

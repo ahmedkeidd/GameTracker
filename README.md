@@ -31,11 +31,20 @@ uvicorn main:app --reload --port 8001
 
 Then open **`http://localhost:8001/app`** for the web UI, or `http://localhost:8001/docs` for Swagger UI.
 
-## Frontend
+## Frontend: Tracker Ring
 
-A plain HTML/CSS/JS UI lives in `frontend/` and FastAPI serves it at `/app`, with no build step.
-You can sign up or sign in, add games (RAWG fills in the cover, genre and rating), switch status between
-Backlog, Playing and Finished, remove games, filter by status, and use **Seek guidance** to get an AI pick.
+A soulslike web UI lives in `frontend/` (plain HTML, CSS and JS modules, no build step) and FastAPI serves it at `/app`.
+
+- **Title screen** with rotating game art. Sign in, create an account, or **Enter as Guest** (no login; the guest library is saved in the browser).
+- **Site of Grace**: your current game with its art as the backdrop, and quick actions.
+- **Inventory**: a slot grid with search, category filters and sorting, plus a detail panel for the selected game.
+- **Chronicle**: completion ring, stats, genre breakdown and top-rated games.
+- **Oracle**: the AI pick from your backlog.
+- **System**: account, sound, particle and motion settings, plus a controls reference.
+- Adding a game searches RAWG as you type and shows cover previews.
+- Keyboard-driven like a game menu: `Q`/`E` switch menus, arrow keys move, `Enter` selects, `N` adds a game, `Esc` goes back.
+
+Public endpoints used by the UI: `GET /lookup?q=` (title search), `GET /showcase` (title-screen art) and `POST /oracle` (AI pick for guest libraries).
 
 ## Demo path (5 minutes)
 

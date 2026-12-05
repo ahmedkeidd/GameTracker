@@ -55,6 +55,11 @@ def init_db():
             rating REAL
         )
     """)
+    # Older databases were created before the metadata columns existed.
+    existing = {row["name"] for row in conn.execute("PRAGMA table_info(games)")}
+    for column, col_type in (("cover_url", "TEXT"), ("genre", "TEXT"), ("rating", "REAL")):
+        if column not in existing:
+            conn.execute(f"ALTER TABLE games ADD COLUMN {column} {col_type}")
     conn.execute("""
         CREATE TABLE IF NOT EXISTS rawg_cache (
             title TEXT PRIMARY KEY,
@@ -85,6 +90,12 @@ def get_game_metadata(title: str):
     data = response.json()
 
     if not data.get("results"):
+        # Remember misses too, so unknown titles aren't looked up again on every request.
+        conn.execute(
+            "INSERT OR REPLACE INTO rawg_cache (title, cover_url, genre, rating) VALUES (?, NULL, NULL, NULL)",
+            (title,)
+        )
+        conn.commit()
         conn.close()
         return {"cover_url": None, "genre": None, "rating": None}
 
@@ -94,7 +105,7 @@ def get_game_metadata(title: str):
     rating = result.get("rating")
 
     conn.execute(
-        "INSERT INTO rawg_cache (title, cover_url, genre, rating) VALUES (?, ?, ?, ?)",
+        "INSERT OR REPLACE INTO rawg_cache (title, cover_url, genre, rating) VALUES (?, ?, ?, ?)",
         (title, cover_url, genre, rating)
     )
     conn.commit()
@@ -157,9 +168,29 @@ def login(data: dict):
 @app.get("/games")
 def get_games(user=Depends(verify_token)):
     conn = get_db()
-    games = conn.execute("SELECT * FROM games").fetchall()
+    games = [dict(g) for g in conn.execute("SELECT * FROM games").fetchall()]
     conn.close()
-    return [dict(g) for g in games]
+
+    # Fill in covers for games added before metadata existed (e.g. seeded ones).
+    for game in games:
+        if game["cover_url"] is None:
+            try:
+                metadata = get_game_metadata(game["title"])
+            except Exception as e:
+                print(f"METADATA LOOKUP FAILED for {game['title']}: {e}")
+                continue
+            if metadata["cover_url"] is None:
+                continue
+            conn = get_db()
+            conn.execute(
+                "UPDATE games SET cover_url = ?, genre = ?, rating = ? WHERE id = ?",
+                (metadata["cover_url"], metadata["genre"], metadata["rating"], game["id"])
+            )
+            conn.commit()
+            conn.close()
+            game.update(cover_url=metadata["cover_url"], genre=metadata["genre"], rating=metadata["rating"])
+
+    return games
 
 @app.post("/games", status_code=201)
 def create_game(game: GameCreate, user=Depends(verify_token)):
@@ -205,6 +236,38 @@ def delete_game(game_id: int, user=Depends(verify_token)):
     conn.commit()
     conn.close()
     
+def pick_from_backlog(game_list):
+    prompt = (
+        "You are a helpful assistant picking one game for someone to play next "
+        "from their backlog. Given this list of games (title and genre), pick exactly one "
+        "and explain in one short sentence why. Respond ONLY with JSON in this exact shape: "
+        '{"title": "the chosen title", "reason": "one short sentence"}'
+    )
+
+    try:
+        response = llm_client.chat.completions.create(
+            model=os.getenv("LLM_MODEL"),
+            temperature=0.7,
+            messages=[
+                {"role": "system", "content": prompt},
+                {"role": "user", "content": jsonlib.dumps(game_list)},
+            ],
+        )
+    except Exception as e:
+        print(f"LLM ERROR: {e}")
+        raise HTTPException(status_code=502, detail="The oracle could not be reached. Try again shortly.")
+
+    raw = (response.choices[0].message.content or "").strip()
+    if raw.startswith("```"):
+        raw = raw.strip("`")
+        if raw.startswith("json"):
+            raw = raw[4:]
+
+    try:
+        return jsonlib.loads(raw.strip())
+    except jsonlib.JSONDecodeError:
+        raise HTTPException(status_code=502, detail="Model returned an invalid response")
+
 @app.get("/games/suggest")
 def suggest_game(user=Depends(verify_token)):
     conn = get_db()
@@ -214,35 +277,86 @@ def suggest_game(user=Depends(verify_token)):
     if not backlog:
         raise HTTPException(status_code=404, detail="No games in your 'not yet' backlog to suggest from")
 
-    game_list = [dict(g) for g in backlog]
+    return pick_from_backlog([dict(g) for g in backlog])
 
-    prompt = (
-        "You are a helpful assistant picking one game for someone to play next "
-        "from their backlog. Given this list of games (title and genre), pick exactly one "
-        "and explain in one short sentence why. Respond ONLY with JSON in this exact shape: "
-        '{"title": "the chosen title", "reason": "one short sentence"}'
-    )
+# ---------- Public endpoints used by the web UI (guest mode, title screen) ----------
 
-    response = llm_client.chat.completions.create(
-        model=os.getenv("LLM_MODEL"),
-        temperature=0.7,
-        messages=[
-            {"role": "system", "content": prompt},
-            {"role": "user", "content": jsonlib.dumps(game_list)},
-        ],
-    )
+class OracleGame(BaseModel):
+    title: str
+    genre: str | None = None
 
-    raw = response.choices[0].message.content.strip()
-    if raw.startswith("```"):
-        raw = raw.strip("`")
-        if raw.startswith("json"):
-            raw = raw[4:]
+class OracleRequest(BaseModel):
+    games: list[OracleGame]
+
+@app.post("/oracle")
+def guest_oracle(req: OracleRequest):
+    """Suggestion for guest sessions, whose backlog lives in the browser."""
+    backlog = [{"title": g.title, "genre": g.genre} for g in req.games[:60] if g.title.strip()]
+    if not backlog:
+        raise HTTPException(status_code=404, detail="No games in your 'not yet' backlog to suggest from")
+    return pick_from_backlog(backlog)
+
+_lookup_memo = {}
+
+@app.get("/lookup")
+def lookup_games(q: str):
+    """Search RAWG for matching titles (autocomplete in the add-game dialog)."""
+    q = q.strip()
+    if len(q) < 2:
+        return []
+    key = q.lower()
+    if key in _lookup_memo:
+        return _lookup_memo[key]
 
     try:
-        result = jsonlib.loads(raw.strip())
-        return result
-    except jsonlib.JSONDecodeError:
-        raise HTTPException(status_code=502, detail="Model returned an invalid response")
+        response = requests.get(
+            "https://api.rawg.io/api/games",
+            params={"key": RAWG_API_KEY, "search": q, "page_size": 6},
+            timeout=10
+        )
+        data = response.json()
+    except Exception as e:
+        print(f"LOOKUP FAILED for {q}: {e}")
+        raise HTTPException(status_code=502, detail="The game archive could not be reached")
+
+    results = []
+    conn = get_db()
+    for r in data.get("results") or []:
+        item = {
+            "name": r.get("name"),
+            "cover_url": r.get("background_image"),
+            "genre": r["genres"][0]["name"] if r.get("genres") else None,
+            "rating": r.get("rating"),
+            "released": (r.get("released") or "")[:4] or None,
+        }
+        if not item["name"]:
+            continue
+        results.append(item)
+        # Prime the metadata cache so adding this exact title later needs no extra RAWG call.
+        conn.execute(
+            "INSERT OR IGNORE INTO rawg_cache (title, cover_url, genre, rating) VALUES (?, ?, ?, ?)",
+            (item["name"], item["cover_url"], item["genre"], item["rating"])
+        )
+    conn.commit()
+    conn.close()
+
+    _lookup_memo[key] = results
+    return results
+
+SHOWCASE_TITLES = ["Elden Ring", "Sekiro: Shadows Die Twice", "Lies of P", "Hollow Knight", "Bloodborne", "Dark Souls III"]
+
+@app.get("/showcase")
+def showcase():
+    """Backdrop art for the title screen."""
+    art = []
+    for title in SHOWCASE_TITLES:
+        try:
+            metadata = get_game_metadata(title)
+        except Exception:
+            continue
+        if metadata.get("cover_url"):
+            art.append({"title": title, "cover_url": metadata["cover_url"]})
+    return art
 
 @app.get("/app", include_in_schema=False)
 def app_redirect():
