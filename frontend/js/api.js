@@ -69,7 +69,7 @@ const accountStore = {
   add: (title) => request("/games", { method: "POST", body: { title } }),
   setStatus: (id, status) => request(`/games/${id}`, { method: "PUT", body: { status } }),
   remove: (id) => request(`/games/${id}`, { method: "DELETE" }),
-  suggest: () => request("/games/suggest"),
+  suggest: (exclude = []) => request(`/games/suggest?${exclude.map((t) => `exclude=${encodeURIComponent(t)}`).join("&")}`),
 };
 
 const readGuest = () => {
@@ -108,9 +108,9 @@ const guestStore = {
   async remove(id) {
     writeGuest(readGuest().filter((g) => g.id !== id));
   },
-  async suggest() {
+  async suggest(exclude = []) {
     const games = readGuest().filter((g) => g.status === "not_yet").map(({ title, genre }) => ({ title, genre }));
-    return request("/oracle", { method: "POST", body: { games }, auth: false });
+    return request("/oracle", { method: "POST", body: { games, exclude }, auth: false });
   },
   erase() { localStorage.removeItem(GUEST_KEY); },
 };

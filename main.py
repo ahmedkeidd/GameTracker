@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException, Depends
+from fastapi import FastAPI, HTTPException, Depends, Query
 from fastapi.security import HTTPBearer
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -11,6 +11,7 @@ import os
 import requests
 from openai import OpenAI
 import json as jsonlib
+import random
 
 load_dotenv()
 
@@ -236,18 +237,29 @@ def delete_game(game_id: int, user=Depends(verify_token)):
     conn.commit()
     conn.close()
     
-def pick_from_backlog(game_list):
+def pick_from_backlog(game_list, exclude=None):
+    # Skip games suggested recently, unless that would leave nothing to choose from.
+    skip = {t.strip().lower() for t in (exclude or [])}
+    fresh = [g for g in game_list if g["title"].strip().lower() not in skip]
+    if fresh:
+        game_list = fresh
+    # Shuffle so the model doesn't keep favouring whatever comes first in the list.
+    game_list = random.sample(game_list, len(game_list))
+
     prompt = (
         "You are a helpful assistant picking one game for someone to play next "
         "from their backlog. Given this list of games (title and genre), pick exactly one "
-        "and explain in one short sentence why. Respond ONLY with JSON in this exact shape: "
+        "and explain in one short sentence why. Every game in the list is a valid choice; "
+        "do not default to the most famous one, and do not comment on how many games are listed. "
+        "Use the title exactly as written in the list. "
+        "Respond ONLY with JSON in this exact shape: "
         '{"title": "the chosen title", "reason": "one short sentence"}'
     )
 
     try:
         response = llm_client.chat.completions.create(
             model=os.getenv("LLM_MODEL"),
-            temperature=0.7,
+            temperature=1.0,
             messages=[
                 {"role": "system", "content": prompt},
                 {"role": "user", "content": jsonlib.dumps(game_list)},
@@ -269,7 +281,7 @@ def pick_from_backlog(game_list):
         raise HTTPException(status_code=502, detail="Model returned an invalid response")
 
 @app.get("/games/suggest")
-def suggest_game(user=Depends(verify_token)):
+def suggest_game(exclude: list[str] = Query(default=[]), user=Depends(verify_token)):
     conn = get_db()
     backlog = conn.execute("SELECT title, genre, status FROM games WHERE status = 'not_yet'").fetchall()
     conn.close()
@@ -277,7 +289,7 @@ def suggest_game(user=Depends(verify_token)):
     if not backlog:
         raise HTTPException(status_code=404, detail="No games in your 'not yet' backlog to suggest from")
 
-    return pick_from_backlog([dict(g) for g in backlog])
+    return pick_from_backlog([dict(g) for g in backlog], exclude)
 
 # ---------- Public endpoints used by the web UI (guest mode, title screen) ----------
 
@@ -287,6 +299,7 @@ class OracleGame(BaseModel):
 
 class OracleRequest(BaseModel):
     games: list[OracleGame]
+    exclude: list[str] = []
 
 @app.post("/oracle")
 def guest_oracle(req: OracleRequest):
@@ -294,7 +307,7 @@ def guest_oracle(req: OracleRequest):
     backlog = [{"title": g.title, "genre": g.genre} for g in req.games[:60] if g.title.strip()]
     if not backlog:
         raise HTTPException(status_code=404, detail="No games in your 'not yet' backlog to suggest from")
-    return pick_from_backlog(backlog)
+    return pick_from_backlog(backlog, req.exclude)
 
 _lookup_memo = {}
 
@@ -362,4 +375,16 @@ def showcase():
 def app_redirect():
     return RedirectResponse(url="/app/")
 
-app.mount("/app", StaticFiles(directory="frontend", html=True), name="frontend")
+class FrontendFiles(StaticFiles):
+    """Serve the UI so browsers always check for a newer version before using a cached copy.
+
+    Without this, a browser can keep running stale JS/CSS after an update (unchanged files
+    still come back as a cheap 304 Not Modified).
+    """
+
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+app.mount("/app", FrontendFiles(directory="frontend", html=True), name="frontend")

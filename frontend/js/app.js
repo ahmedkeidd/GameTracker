@@ -1,6 +1,6 @@
-import { session, signIn, signUp, enterAsGuest, lookup, showcase, store, eraseGuest, Unauthorized } from "./api.js";
-import { sfx } from "./sfx.js";
-import { fx } from "./fx.js";
+import { session, signIn, signUp, enterAsGuest, lookup, showcase, store, eraseGuest, Unauthorized } from "./api.js?v=2.1";
+import { sfx } from "./sfx.js?v=2.1";
+import { fx } from "./fx.js?v=2.1";
 
 /* =========================================================
    Constants
@@ -90,6 +90,7 @@ const state = {
   inv: { filter: "all", q: "", sort: "recent", selectedId: null },
   runes: 0,
   oracle: { phase: "idle", pick: null, error: null },
+  oracleSeen: [], // recent picks, sent back so the oracle suggests something else
 };
 
 /* =========================================================
@@ -370,7 +371,7 @@ function authDialog(mode) {
   const email = h("input", { type: "email", name: "email", required: true, autocomplete: "email", placeholder: " ", "data-nav": true });
   const password = h("input", { type: "password", name: "password", required: true, minLength: 6, autocomplete: signup ? "new-password" : "current-password", placeholder: " ", "data-nav": true });
   const submit = h("button", { type: "submit", class: "mi is-primary", "data-nav": true },
-    h("span", { class: "mi-text" }, signup ? "Create Account" : "Sign In"), h("kbd", { class: "key" }, "Enter"));
+    h("span", { class: "mi-text" }, signup ? "Create Account" : "Sign In"));
 
   const form = h("form", { class: "auth-form", novalidate: true },
     h("label", { class: "line-field" }, email, h("span", {}, "Email")),
@@ -379,7 +380,7 @@ function authDialog(mode) {
     h("div", { class: "menu" },
       submit,
       h("button", { type: "button", class: "mi", "data-nav": true, onclick: () => dlg.close() },
-        h("span", { class: "mi-text" }, "Back"), h("kbd", { class: "key" }, "Esc"))));
+        h("span", { class: "mi-text" }, "Back"))));
 
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -516,7 +517,6 @@ async function showRoute(route, { instant = false } = {}) {
   void $("#tab-label").offsetWidth;
   $("#tab-label").classList.add("swap");
   document.title = `${tab.label} · Tracker Ring`;
-  renderPrompts();
 
   const page = $("#page");
   if (!instant && prev !== route) {
@@ -549,14 +549,6 @@ function renderPage({ focus = false } = {}) {
 function refresh() {
   updateHud();
   if (!$("#app").hidden) renderPage();
-}
-
-function renderPrompts() {
-  const p = (keys, label) => h("span", { class: "prompt" }, ...keys.map((k) => h("kbd", { class: "key" }, k)), h("em", {}, label));
-  const list = [p(["Q", "E"], "Menus"), p(["↑", "↓", "←", "→"], "Move"), p(["Enter"], "Select"), p(["N"], "Acquire")];
-  if (state.route === "inventory") list.push(p(["/"], "Search"));
-  list.push(p(["Esc"], "Back"));
-  $("#prompts").replaceChildren(...list);
 }
 
 /* ---------- HUD: vitals & runes ---------- */
@@ -641,7 +633,7 @@ function setBackdrop(game, delay = 0) {
 /* =========================================================
    Shared pieces
    ========================================================= */
-function menuItem({ label, icon, onclick, primary, danger, key, hint, disabled }) {
+function menuItem({ label, icon, onclick, primary, danger, key, disabled }) {
   return h("button", {
     class: `mi${primary ? " is-primary" : ""}${danger ? " danger" : ""}`,
     "data-nav": true,
@@ -650,8 +642,7 @@ function menuItem({ label, icon, onclick, primary, danger, key, hint, disabled }
     onclick,
   },
   icon ? h("span", { class: "mi-icon", html: icon }) : null,
-  h("span", { class: "mi-text" }, label),
-  hint ? h("kbd", { class: "key" }, hint) : null);
+  h("span", { class: "mi-text" }, label));
 }
 
 function gameActions(game, { compact = false } = {}) {
@@ -703,7 +694,7 @@ PAGES.grace = () => {
         h("p", { class: "flavor" }, "Every legend begins with a single entry. Name a game you mean to play, and it will be kept here."),
         h("div", { class: "rule" }),
         h("nav", { class: "menu" },
-          menuItem({ label: "Acquire a Game", icon: ICON.plus, primary: true, hint: "N", key: "g-add", onclick: openAdd }),
+          menuItem({ label: "Acquire a Game", icon: ICON.plus, primary: true, key: "g-add", onclick: openAdd }),
           menuItem({ label: "Open Inventory", icon: ICON.inventory, key: "g-inv", onclick: () => go("inventory") }))));
   }
 
@@ -734,7 +725,7 @@ PAGES.grace = () => {
       h("nav", { class: "menu" },
         ...gameActions(game),
         h("div", { class: "menu-gap" }),
-        menuItem({ label: "Acquire a Game", icon: ICON.plus, hint: "N", key: "g-add", onclick: openAdd }),
+        menuItem({ label: "Acquire a Game", icon: ICON.plus, key: "g-add", onclick: openAdd }),
         menuItem({ label: "Consult the Oracle", icon: ICON.oracle, key: "g-oracle", onclick: () => go("oracle") }))),
     h("aside", { class: "path" },
       h("p", { class: "eyebrow" }, "Your path"),
@@ -862,7 +853,7 @@ PAGES.inventory = () => {
           h("div", { class: "detail-sigil", html: ICON.inventory }),
           h("h3", { class: "detail-name" }, state.games.length ? "Nothing found" : "Empty inventory"),
           h("p", { class: "flavor" }, state.games.length ? "No journey here answers to that name." : "An empty slot. Something worth seeking belongs here."),
-          h("nav", { class: "menu" }, menuItem({ label: "Acquire a Game", icon: ICON.plus, hint: "N", key: "d-add", onclick: openAdd }))));
+          h("nav", { class: "menu" }, menuItem({ label: "Acquire a Game", icon: ICON.plus, key: "d-add", onclick: openAdd }))));
       return;
     }
     panel.replaceChildren(
@@ -1030,8 +1021,8 @@ PAGES.oracle = () => {
       o.error ? h("p", { class: "form-msg error" }, o.error) : null,
       h("nav", { class: "menu menu-center" },
         empty
-          ? menuItem({ label: "Acquire a Game", icon: ICON.plus, primary: true, hint: "N", key: "o-add", onclick: openAdd })
-          : menuItem({ label: o.error ? "Rest Again" : "Rest at Grace", icon: ICON.grace, primary: true, hint: "Enter", key: "o-rest", disabled: !state.loaded, onclick: consultOracle })),
+          ? menuItem({ label: "Acquire a Game", icon: ICON.plus, primary: true, key: "o-add", onclick: openAdd })
+          : menuItem({ label: o.error ? "Rest Again" : "Rest at Grace", icon: ICON.grace, primary: true, key: "o-rest", disabled: !state.loaded, onclick: consultOracle })),
       h("p", { class: "oracle-note" }, `${backlog.length} unplayed ${backlog.length === 1 ? "game" : "games"} await judgement`));
   }
 
@@ -1041,15 +1032,20 @@ PAGES.oracle = () => {
 async function consultOracle() {
   if (state.oracle.phase === "asking") return;
   state.oracle = { phase: "asking", pick: null, error: null };
+  const backlog = state.games.filter((g) => g.status === "not_yet").map((g) => g.title.toLowerCase());
+  // Once every backlog game has been suggested, start the rotation over.
+  state.oracleSeen = state.oracleSeen.filter((t) => backlog.includes(t.toLowerCase()));
+  if (state.oracleSeen.length >= backlog.length) state.oracleSeen = state.oracleSeen.slice(-1);
   sfx.open();
   renderPage({ focus: true });
   const started = performance.now();
   try {
-    const pick = await store().suggest();
+    const pick = await store().suggest(state.oracleSeen);
     const left = 1600 - (performance.now() - started);
     if (left > 0) await wait(left); // let the moment breathe
     if (!pick?.title) throw new Error("The oracle's answer was unclear. Ask again.");
     state.oracle = { phase: "answer", pick, error: null };
+    state.oracleSeen = [...state.oracleSeen.filter((t) => t.toLowerCase() !== String(pick.title).toLowerCase()), String(pick.title)];
     sfx.conquer();
   } catch (err) {
     if (err instanceof Unauthorized) return handleError(err);
@@ -1277,10 +1273,7 @@ function openAdd() {
       form,
       status,
       list,
-      h("div", { class: "dlg-foot" },
-        h("span", { class: "prompt" }, h("kbd", { class: "key" }, "↑"), h("kbd", { class: "key" }, "↓"), h("em", {}, "Choose")),
-        h("span", { class: "prompt" }, h("kbd", { class: "key" }, "Enter"), h("em", {}, "Acquire")),
-        h("span", { class: "prompt" }, h("kbd", { class: "key" }, "Esc"), h("em", {}, "Close")))),
+    ),
     { cls: "dlg-add" });
   setTimeout(() => focusQuiet(input), 60);
 }

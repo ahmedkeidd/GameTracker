@@ -588,7 +588,7 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 .lg-fp b { color: #8fa9e6; }
 .lg-st b { color: #a5b38c; }
 
-.tabs { display: grid; grid-template-columns: auto auto auto; align-items: center; justify-items: center; column-gap: 14px; }
+.tabs { display: grid; justify-items: center; }
 .tab-row { display: flex; gap: 6px; }
 .tab {
   position: relative;
@@ -656,6 +656,7 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 
 /* ---------- Page container ---------- */
 .page { padding: 18px var(--pad-x) 10px; min-height: 0; overflow: hidden; }
+body[data-route="grace"] .page, body[data-route="oracle"] .page { overflow-y: auto; }
 .page.leaving { opacity: 0; transform: translateY(6px); filter: blur(4px); transition: opacity 0.17s, transform 0.17s, filter 0.17s; }
 .page.entering > * { animation: page-in 0.55s var(--ease-out) both; }
 
@@ -663,13 +664,10 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 .hud-foot {
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 20px;
   padding: 6px var(--pad-x) 20px;
 }
-.prompts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
-.prompt { display: inline-flex; align-items: center; gap: 4px; }
-.prompt em { margin-left: 4px; font-style: normal; font-size: 14.5px; color: var(--muted); }
 .runes {
   position: relative;
   display: inline-flex;
@@ -698,8 +696,8 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 /* =====================================================================
    PAGE: Site of Grace
    ===================================================================== */
-.grace { height: 100%; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 18px; }
-.grace-main { align-self: center; max-width: 640px; }
+.grace { min-height: 100%; display: flex; flex-direction: column; gap: 28px; }
+.grace-main { margin: auto 0; max-width: 640px; padding-top: 8px; }
 .grace-main > * { animation: page-in 0.7s var(--ease-out) both; }
 .grace-main > :nth-child(2) { animation-delay: 0.05s; }
 .grace-main > :nth-child(3) { animation-delay: 0.1s; }
@@ -1098,7 +1096,6 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 .result-name { font-size: 18px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .result-sub { font-size: 14px; color: var(--muted); font-style: italic; }
 .result-rating { font-family: var(--display); font-size: 18px; color: var(--gold); }
-.dlg-foot { display: flex; justify-content: flex-end; gap: 18px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 /* =====================================================================
    Notices & banners
@@ -1207,6 +1204,22 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
 /* =====================================================================
    Responsive
    ===================================================================== */
+@media (max-height: 820px) and (min-width: 901px) {
+  .hud { padding-top: 14px; }
+  .tab { width: 42px; height: 42px; }
+  .tab-label { margin-top: 8px; }
+  .display { font-size: clamp(40px, 5vw, 70px); }
+  .meta-line { margin-top: 12px; }
+  .flavor { font-size: 17px; margin-top: 10px; }
+  .grace .rule { margin: 14px 0 6px; }
+  .mi { padding-top: 7px; padding-bottom: 7px; font-size: 17.5px; }
+  .menu-gap { height: 6px; }
+  .grace { gap: 18px; }
+  .path-row .slot { width: 64px; }
+  .hud-foot { padding-bottom: 12px; }
+  .rune-count { font-size: 20px; }
+}
+
 @media (max-width: 1180px) {
   .chronicle { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "ring stats" "genres best"; }
   .slots { grid-template-columns: repeat(5, minmax(0, 1fr)); }
@@ -1219,7 +1232,6 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
   .vitals { grid-area: vitals; }
   .hud-right { grid-area: who; }
   .tabs { grid-area: tabs; justify-self: center; }
-  .tabs > .key { display: none; }
   .bar-hp { width: 46vw; }
   .bar-fp { width: 34vw; }
   .bar-st { width: 40vw; }
@@ -1236,11 +1248,9 @@ body[data-route="oracle"] .bg-layer { filter: brightness(0.6) saturate(0.7) blur
   .inv-search input { width: 120px; }
   .oracle-answer { grid-template-columns: 1fr; }
   .answer-art { min-height: 200px; border-right: 0; border-bottom: 1px solid var(--line); }
-  .prompts { display: none; }
   .hud-foot { justify-content: flex-end; position: sticky; bottom: 0; padding-bottom: 14px; background: linear-gradient(0deg, rgba(7, 6, 5, 0.9), transparent); }
   .notices { bottom: 76px; }
   .notice { min-width: 0; }
-  .dlg-foot { display: none; }
 }
 
 @media (max-width: 520px) {
